@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
-import { router } from '@inertiajs/vue3';
+import { router, Head } from '@inertiajs/vue3';
+import AppLayout from '@/layouts/AppLayout.vue';
+import { type BreadcrumbItem } from '@/types';
 
 interface Appointment {
     id: number;
@@ -17,8 +19,18 @@ const props = defineProps<{
     appointments: Appointment[];
 }>();
 
+const breadcrumbs: BreadcrumbItem[] = [
+    {
+        title: 'Appointments',
+        href: '/dashboard/appointments',
+    },
+];
+
 const searchQuery = ref('');
 const filterStatus = ref('all');
+const showDeleteModal = ref(false);
+const appointmentToDelete = ref<number | null>(null);
+const appointmentNameToDelete = ref('');
 
 const filteredAppointments = computed(() => {
     return props.appointments.filter(appointment => {
@@ -27,16 +39,34 @@ const filteredAppointments = computed(() => {
             appointment.phone.includes(searchQuery.value);
         
         return matchesSearch;
-    }).sort((a, b) => {
+    }).sort((b, a) => {
         // Sort by date, most recent first
         return new Date(b.appointment_date).getTime() - new Date(a.appointment_date).getTime();
     });
 });
 
-const deleteAppointment = (id: number) => {
-    if (confirm('Are you sure you want to delete this appointment?')) {
-        router.delete(route('dashboard.deleteAppointment', id));
+const confirmDelete = (id: number, name: string) => {
+    appointmentToDelete.value = id;
+    appointmentNameToDelete.value = name;
+    showDeleteModal.value = true;
+};
+
+const deleteAppointment = () => {
+    if (appointmentToDelete.value) {
+        router.delete(`/dashboard/appointments/delete/${appointmentToDelete.value}`, {
+            onSuccess: () => {
+                showDeleteModal.value = false;
+                appointmentToDelete.value = null;
+                appointmentNameToDelete.value = '';
+            },
+        });
     }
+};
+
+const cancelDelete = () => {
+    showDeleteModal.value = false;
+    appointmentToDelete.value = null;
+    appointmentNameToDelete.value = '';
 };
 
 const formatDate = (dateString: string) => {
@@ -73,6 +103,9 @@ const isUpcoming = (dateString: string, timeString: string) => {
 </script>
 
 <template>
+     <Head title="Appointments" />
+
+    <AppLayout :breadcrumbs="breadcrumbs">
     <div class="min-h-screen bg-gray-100 py-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <!-- Header -->
@@ -162,9 +195,7 @@ const isUpcoming = (dateString: string, timeString: string) => {
                                 <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                     Phone
                                 </th>
-                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                    Priest
-                                </th>
+                                
                                 <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                     Date
                                 </th>
@@ -200,11 +231,7 @@ const isUpcoming = (dateString: string, timeString: string) => {
                                         </a>
                                     </div>
                                 </td>
-                                <td class="px-4 py-4 whitespace-nowrap">
-                                    <div class="text-sm font-medium text-gray-900">
-                                        {{ appointment.priest }}
-                                    </div>
-                                </td>
+                                
                                 <td class="px-4 py-4 whitespace-nowrap">
                                     <div class="text-sm text-gray-900">
                                         {{ formatDate(appointment.appointment_date) }}
@@ -242,9 +269,9 @@ const isUpcoming = (dateString: string, timeString: string) => {
                                 </td>
                                 <td class="px-4 py-4 whitespace-nowrap text-right text-sm font-medium">
                                     <button 
-                                        @click="deleteAppointment(appointment.id)"
-                                        class="text-red-600 hover:text-red-900"
-                                    >
+                                        @click="confirmDelete(appointment.id, appointment.name)"
+                                        class="text-red-600 hover:text-red-900 cursor-pointer"
+                                    >Delete
                                         <i class="fas fa-trash"></i>
                                     </button>
                                 </td>
@@ -309,7 +336,7 @@ const isUpcoming = (dateString: string, timeString: string) => {
                         
                         <div class="mt-4 pt-3 border-t border-gray-200">
                             <button 
-                                @click="deleteAppointment(appointment.id)"
+                                @click="confirmDelete(appointment.id, appointment.name)"
                                 class="w-full px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700"
                             >
                                 <i class="fas fa-trash mr-2"></i>Delete
@@ -320,6 +347,46 @@ const isUpcoming = (dateString: string, timeString: string) => {
             </div>
         </div>
     </div>
+
+    <!-- Delete Confirmation Modal -->
+    <div 
+        v-if="showDeleteModal" 
+        class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50"
+        @click="cancelDelete"
+    >
+        <div 
+            class="bg-white rounded-lg shadow-xl max-w-md w-full mx-4 p-6"
+            @click.stop
+        >
+            <div class="flex items-center justify-center w-12 h-12 mx-auto bg-red-100 rounded-full mb-4">
+                <i class="fas fa-exclamation-triangle text-red-600 text-2xl"></i>
+            </div>
+            
+            <h3 class="text-lg font-semibold text-gray-900 text-center mb-2">
+                Delete Appointment
+            </h3>
+            
+            <p class="text-gray-600 text-center mb-6">
+                Are you sure you want to delete the appointment for <strong>{{ appointmentNameToDelete }}</strong>? This action cannot be undone.
+            </p>
+            
+            <div class="flex gap-3">
+                <button
+                    @click="cancelDelete"
+                    class="flex-1 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+                >
+                    Cancel
+                </button>
+                <button
+                    @click="deleteAppointment"
+                    class="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
+                >
+                    <i class="fas fa-trash mr-2"></i>Delete
+                </button>
+            </div>
+        </div>
+    </div>
+    </AppLayout>
 </template>
 
 <style scoped>

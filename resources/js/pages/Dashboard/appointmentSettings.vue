@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { ref } from 'vue';
-import { useForm, router } from '@inertiajs/vue3';
+import { ref, computed } from 'vue';
+import { useForm, router, Head } from '@inertiajs/vue3';
+import AppLayout from '@/layouts/AppLayout.vue';
+import { type BreadcrumbItem } from '@/types';
 
 interface AppointmentSetting {
     id: number;
@@ -14,6 +16,13 @@ const props = defineProps<{
     settings: AppointmentSetting[];
 }>();
 
+const breadcrumbs: BreadcrumbItem[] = [
+    {
+        title: 'Appointment Settings',
+        href: '/dashboard/appointment-settings',
+    },
+];
+
 const form = useForm({
     available_month: '',
     available_days: [] as string[],
@@ -21,25 +30,136 @@ const form = useForm({
     end_time: '12:00',
 });
 
+// Generate calendar days for the selected month
+const selectedMonthDays = ref<number[]>([]);
+const selectedMonthYear = ref(new Date().getFullYear());
+const enabledDates = ref<number[]>([]); // Track individual dates that are enabled
+
 const months = [
     'January', 'February', 'March', 'April', 'May', 'June',
     'July', 'August', 'September', 'October', 'November', 'December'
 ];
 
-const daysOfWeek = [
-    { value: 'Monday', label: 'Monday' },
-    { value: 'Tuesday', label: 'Tuesday' },
-    { value: 'Wednesday', label: 'Wednesday' },
-    { value: 'Thursday', label: 'Thursday' },
-    { value: 'Friday', label: 'Friday' },
-    { value: 'Saturday', label: 'Saturday' },
-    { value: 'Sunday', label: 'Sunday' },
-];
+// Generate calendar days when month is selected
+const generateCalendarDays = () => {
+    if (!form.available_month) {
+        selectedMonthDays.value = [];
+        return;
+    }
+    
+    const monthIndex = months.indexOf(form.available_month);
+    const daysInMonth = new Date(selectedMonthYear.value, monthIndex + 1, 0).getDate();
+    selectedMonthDays.value = Array.from({ length: daysInMonth }, (_, i) => i + 1);
+};
+
+// Get day of week for a specific date
+const getDayOfWeek = (day: number) => {
+    if (!form.available_month) return '';
+    const monthIndex = months.indexOf(form.available_month);
+    const date = new Date(selectedMonthYear.value, monthIndex, day);
+    const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    return dayNames[date.getDay()];
+};
+
+// Check if a specific date is enabled
+const isDateEnabled = (day: number) => {
+    return enabledDates.value.includes(day);
+};
+
+// Toggle individual date
+const toggleDate = (day: number) => {
+    const index = enabledDates.value.indexOf(day);
+    if (index > -1) {
+        enabledDates.value.splice(index, 1);
+    } else {
+        enabledDates.value.push(day);
+    }
+    
+    // Update available_days with actual dates in YYYY-MM-DD format
+    const monthIndex = months.indexOf(form.available_month);
+    const dates = enabledDates.value.map(d => {
+        const month = String(monthIndex + 1).padStart(2, '0');
+        const dayStr = String(d).padStart(2, '0');
+        return `${selectedMonthYear.value}-${month}-${dayStr}`;
+    });
+    form.available_days = dates;
+};
+
+// Watch for month changes and load existing dates
+const onMonthChange = () => {
+    generateCalendarDays();
+    enabledDates.value = [];
+    form.available_days = [];
+    
+    // Load existing dates for this month from settings
+    const monthIndex = months.indexOf(form.available_month);
+    const existingSetting = props.settings.find(s => s.available_month === form.available_month);
+    
+    console.log('Month changed to:', form.available_month);
+    console.log('Found setting:', existingSetting);
+    
+    if (existingSetting) {
+        if (existingSetting.available_days) {
+            const savedDates = existingSetting.available_days.split(',').map(d => d.trim());
+            
+            // Extract day numbers from saved dates that match current month/year
+            savedDates.forEach(dateStr => {
+                const date = new Date(dateStr);
+                if (date.getMonth() === monthIndex && date.getFullYear() === selectedMonthYear.value) {
+                    const day = date.getDate();
+                    enabledDates.value.push(day);
+                }
+            });
+            
+            // Update form with existing dates
+            form.available_days = savedDates;
+        }
+        
+        // Load existing time slots - force update with direct assignment
+        console.log('Setting start_time from:', existingSetting.start_time);
+        console.log('Setting end_time from:', existingSetting.end_time);
+        
+        // Extract time from datetime string (format: 2025-12-06T09:00:00.000000Z)
+        let startTime = '09:00';
+        let endTime = '12:00';
+        
+        if (existingSetting.start_time) {
+            if (existingSetting.start_time.includes('T')) {
+                // ISO datetime format - extract time part
+                const timePart = existingSetting.start_time.split('T')[1];
+                startTime = timePart.substring(0, 5); // Get HH:MM
+            } else if (existingSetting.start_time.includes(':')) {
+                startTime = existingSetting.start_time.substring(0, 5);
+            }
+        }
+        
+        if (existingSetting.end_time) {
+            if (existingSetting.end_time.includes('T')) {
+                // ISO datetime format - extract time part
+                const timePart = existingSetting.end_time.split('T')[1];
+                endTime = timePart.substring(0, 5); // Get HH:MM
+            } else if (existingSetting.end_time.includes(':')) {
+                endTime = existingSetting.end_time.substring(0, 5);
+            }
+        }
+            
+        form.start_time = startTime;
+        form.end_time = endTime;
+        
+        console.log('Form times set to:', form.start_time, form.end_time);
+    } else {
+        // Reset time to defaults if no existing setting
+        form.start_time = '09:00';
+        form.end_time = '12:00';
+    }
+};
 
 const submit = () => {
     form.post('/dashboard/appointment-settings/store', {
         onSuccess: () => {
             form.reset();
+            selectedMonthDays.value = [];
+            enabledDates.value = [];
         },
     });
 };
@@ -53,18 +173,12 @@ const deleteSetting = (id: number) => {
         });
     }
 };
-
-const toggleDay = (day: string) => {
-    const index = form.available_days.indexOf(day);
-    if (index > -1) {
-        form.available_days.splice(index, 1);
-    } else {
-        form.available_days.push(day);
-    }
-};
 </script>
 
 <template>
+    <Head title="Appointment Settings" />
+
+    <AppLayout :breadcrumbs="breadcrumbs">
     <div class="min-h-screen bg-gray-100 py-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <!-- Header -->
@@ -86,6 +200,7 @@ const toggleDay = (day: string) => {
                         <select 
                             v-model="form.available_month" 
                             required
+                            @change="onMonthChange"
                             class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                         >
                             <option value="">Choose a month</option>
@@ -98,29 +213,50 @@ const toggleDay = (day: string) => {
                         </div>
                     </div>
 
-                    <!-- Days Selection -->
-                    <div class="mb-6">
+                    <!-- Calendar View -->
+                    <div v-if="selectedMonthDays.length > 0" class="mb-6">
                         <label class="block text-sm font-medium text-gray-700 mb-3">
-                            Select Available Days *
+                            Calendar Preview for {{ form.available_month }} {{ selectedMonthYear }}
                         </label>
-                        <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
-                            <label 
-                                v-for="day in daysOfWeek" 
-                                :key="day.value"
-                                class="flex items-center space-x-2 cursor-pointer"
-                            >
-                                <input 
-                                    type="checkbox"
-                                    :value="day.value"
-                                    :checked="form.available_days.includes(day.value)"
-                                    @change="toggleDay(day.value)"
-                                    class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                                >
-                                <span class="text-gray-700">{{ day.label }}</span>
-                            </label>
-                        </div>
-                        <div v-if="form.errors.available_days" class="text-red-600 text-sm mt-1">
-                            {{ form.errors.available_days }}
+                        <div class="bg-gray-50 p-4 rounded-lg">
+                            <div class="grid grid-cols-7 gap-1">
+                                <!-- Day headers -->
+                                <div v-for="dayName in ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']" 
+                                     :key="dayName"
+                                     class="text-center font-semibold text-gray-600 text-xs py-1">
+                                    {{ dayName }}
+                                </div>
+                                
+                                <!-- Empty cells for alignment -->
+                                <div v-for="n in new Date(selectedMonthYear, months.indexOf(form.available_month), 1).getDay()"
+                                     :key="'empty-' + n"
+                                     class="h-8"></div>
+                                
+                                <!-- Calendar days -->
+                                <button
+                                    type="button"
+                                    v-for="day in selectedMonthDays" 
+                                    :key="day"
+                                    @click="toggleDate(day)"
+                                    :class="[
+                                        'h-8 flex items-center justify-center rounded text-xs font-medium transition-all cursor-pointer hover:scale-105',
+                                        isDateEnabled(day) 
+                                            ? 'bg-green-500 text-white shadow-sm hover:bg-green-600' 
+                                            : 'bg-gray-200 text-gray-500 hover:bg-gray-300'
+                                    ]">
+                                    {{ day }}
+                                </button>
+                            </div>
+                            <div class="mt-4 flex items-center gap-6 text-sm">
+                                <div class="flex items-center gap-2">
+                                    <div class="w-4 h-4 bg-green-500 rounded"></div>
+                                    <span class="text-gray-700">Available</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <div class="w-4 h-4 bg-gray-200 rounded"></div>
+                                    <span class="text-gray-700">Unavailable</span>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -221,6 +357,7 @@ const toggleDay = (day: string) => {
             </div>
         </div>
     </div>
+    </AppLayout>
 </template>
 
 <style scoped>

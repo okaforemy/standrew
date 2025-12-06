@@ -17,7 +17,7 @@ return new class extends Migration
             $table->string('phone');
             $table->date('appointment_date');
             $table->time('appointment_time');
-            $table->string('description')->nullable();
+            $table->text('description')->nullable();
             $table->timestamps();
         });
     }

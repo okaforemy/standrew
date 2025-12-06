@@ -29,11 +29,6 @@ const mainNavItems: NavItem[] = [
         icon: LayoutGrid,
     },
     {
-        title: 'About Section',
-        href: '/dashboard/about',
-        icon: LayoutGrid,
-    },
-    {
         title: 'Homilies',
         href: '/dashboard/homilies',
         icon: LayoutGrid,

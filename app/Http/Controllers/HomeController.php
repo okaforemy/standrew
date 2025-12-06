@@ -11,7 +11,9 @@ use App\Models\Contact;
 use App\Models\Appointment;
 use App\Models\AppointmentSettings;
 use App\Mail\ContactFormMail;
+use App\Mail\AppointmentNotification;
 use Illuminate\Support\Facades\Mail;
+use App\Models\User;    
 
 class HomeController extends Controller
 {
@@ -22,7 +24,7 @@ class HomeController extends Controller
         $event2 = $events->skip(1)->first();
         $merch = Merch::orderBy('created_at', 'desc')->take(3)->get();
        
-        return view('index', compact('homilies', 'event1', 'event2', 'merch'));
+        return view('index', compact('homilies', 'event1', 'event2','merch'));
     }
 
     public function about(){
@@ -107,20 +109,62 @@ class HomeController extends Controller
     }
 
     public function showAppointmentForm(){
-        $availableSettings = AppointmentSettings::all();
-        return view('appointment', compact('availableSettings'));
+        $priests = User::where('user_type', 'priest')->get();
+        
+        // Get all appointment settings with priest information
+        $appointmentSettings = AppointmentSettings::with('user:id,name')
+            ->get()
+            ->map(function($setting) {
+                return [
+                    'priest_id' => $setting->user_id,
+                    'priest_name' => $setting->user->name ?? 'Unknown',
+                    'available_month' => $setting->available_month,
+                    'available_days' => $setting->available_days,
+                    'start_time' => $setting->start_time,
+                    'end_time' => $setting->end_time,
+                ];
+            });
+        
+        return view('appointment', compact('appointmentSettings', 'priests'));
     }
 
     public function bookAppointment(Request $request){
         $request->validate([
             'name' => 'required|string|max:255',
             'phone' => 'required|string|max:20',
-            'priest' => 'required|string|in:Rev. Fr. Ben,Rev. Fr. Uche',
+            'priest' => 'required|string',
             'appointment_date' => 'required|date|after_or_equal:today',
             'appointment_time' => 'required',
             'description' => 'nullable|string|max:1000',
         ]);
+        if (auth()->check()) {
+            $user = auth()->user();
 
+            $mailData = [
+                'name' => $request->name,
+                'phone' => $request->phone,
+                'priest' => $request->priest,
+                'date' => $request->appointment_date,
+                'time' => $request->appointment_time,
+                'description' => $request->description,
+                'user_email' => $user->email ?? null,
+            ];
+
+            try {
+                // Notify site admin
+               // Mail::to('standreworozo@gmail.com')->send(new AppointmentNotification($mailData, false));
+
+                // Notify selected priest if they exist and have an email
+                $priestUser = User::find($request->priest);
+                if ($priestUser && !empty($priestUser->email)) {
+                    Mail::to($priestUser->email)->send(new AppointmentNotification($mailData, true));
+                }
+            } catch (\Exception $e) {
+                // Do not block booking on mail failure; optionally log the exception
+                \Log::error('Appointment mail error: '.$e->getMessage());
+            }
+        }
+        
         // Create appointment
         $appointment = Appointment::create([
             'name' => $request->name,

@@ -76,15 +76,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
         
         //users routes
         Route::get('/users', [DashboardController::class, 'users'])->name('dashboard.users');
+        Route::get('/users/add', [DashboardController::class, 'addUser'])->name('dashboard.addUser');
+        Route::post('/users/store', [DashboardController::class, 'storeUser'])->name('dashboard.storeUser');
         Route::delete('/users/delete/{id}', [DashboardController::class, 'deleteUser'])->name('dashboard.deleteUser');
         
         //image upload for CKEditor
         Route::post('/upload-image', [DashboardController::class, 'uploadImage'])->name('dashboard.uploadImage');
     });
 
-    Route::get('/register', function () {
-        return view('auth.register');
-    });
+    // Route::get('/register', function () {
+    //     return view('auth.register');
+    // });
 });
 
 require __DIR__.'/settings.php';

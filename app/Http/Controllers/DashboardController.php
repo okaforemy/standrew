@@ -17,7 +17,34 @@ class DashboardController extends Controller
 {
 
     public function index(){
-        return inertia('Dashboard');
+        $stats = [
+            'totalUsers' => User::count(),
+            'totalAppointments' => Appointment::count(),
+            'totalEvents' => Events::count(),
+            'totalHomilies' => Homily::count(),
+            'totalMerch' => Merch::count(),
+            'totalLeadership' => Leadership::count(),
+            'recentAppointments' => Appointment::latest()
+                ->take(5)
+                ->get()
+                ->map(fn($appointment) => [
+                    'id' => $appointment->id,
+                    'name' => $appointment->name,
+                    'appointment_date' => $appointment->appointment_date,
+                    'priest' => $appointment->priest,
+                ]),
+            'upcomingEvents' => Events::where('event_date', '>=', now())
+                ->orderBy('event_date', 'asc')
+                ->take(5)
+                ->get()
+                ->map(fn($event) => [
+                    'id' => $event->id,
+                    'title' => $event->title,
+                    'event_date' => $event->event_date,
+                ]),
+        ];
+
+        return inertia('Dashboard', compact('stats'));
     }
 
     public function addLeadership(){
@@ -589,7 +616,10 @@ class DashboardController extends Controller
 
     // Appointment Settings Methods
     public function appointmentSettings(){
-        $settings = AppointmentSettings::orderBy('available_month', 'asc')->get();
+        if(auth()->user()->user_type !=='priest'){
+            return redirect()->route('dashboard')->with('error', 'Unauthorized access to appointment settings.');
+        }
+        $settings = AppointmentSettings::where('user_id', auth()->id())->orderBy('created_at', 'desc')->get();
         return inertia('Dashboard/appointmentSettings', compact('settings'));
     }
 
@@ -597,7 +627,7 @@ class DashboardController extends Controller
         $validated = $request->validate([
             'available_month' => 'required|string',
             'available_days' => 'required|array',
-            'available_days.*' => 'string',
+            'available_days.*' => 'date_format:Y-m-d',
             'start_time' => 'required|date_format:H:i',
             'end_time' => 'required|date_format:H:i|after:start_time',
         ]);
@@ -622,9 +652,9 @@ class DashboardController extends Controller
 
     // Appointments Methods
     public function appointments(){
-        $appointments = Appointment::orderBy('appointment_date', 'desc')
-                                   ->orderBy('appointment_time', 'desc')
-                                   ->get();
+        $appointments = Appointment::where('priest', auth()->user()->id)
+                    ->orderBy('appointment_date', 'asc')
+                    ->get();
         return inertia('Dashboard/appointments', compact('appointments'));
     }
 
@@ -641,12 +671,49 @@ class DashboardController extends Controller
         return inertia('Dashboard/users', compact('users'));
     }
 
+    public function addUser(){
+        return inertia('Dashboard/addUser');
+    }
+
+    public function storeUser(Request $request){
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'email' => 'required|string|email|max:255|unique:users',
+            'user_type' => 'required|in:priest,admin,user',
+            'password' => 'required|string|min:8|confirmed',
+        ]);
+
+        User::create([
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'user_type' => $validated['user_type'],
+            'password' => bcrypt($validated['password']),
+        ]);
+
+        return redirect()->route('dashboard.users')->with('success', 'User created successfully!');
+    }
+
     public function deleteUser($id){
         $user = User::findOrFail($id);
         
         // Prevent deleting your own account
         if($user->id === auth()->id()){
             return redirect()->route('dashboard.users')->with('error', 'You cannot delete your own account!');
+        }
+
+        if(auth()->user()->user_type === 'user'){
+            return redirect()->route('dashboard.users')->with('error', 'You cannot delete as a regular user accounts!');
+        }
+
+        if(auth()->user()->user_type === 'admin'  && auth()->user()->email !== 'admin@admin.com' && $user->user_type === 'priest'){
+            return redirect()->route('dashboard.users')->with('error', 'You do not have the privilleges to delete a priest!');
+            
+        }
+
+         // Prevent deleting main admin account
+
+        if($user->user_type === 'admin' && $user->email =='admin@admin.com'){
+           return redirect()->route('dashboard.users')->with('error', 'Cannot delete the main admin account!');
         }
         
         $user->delete();

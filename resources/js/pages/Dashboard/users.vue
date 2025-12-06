@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
-import { router } from '@inertiajs/vue3';
+import { router, Head } from '@inertiajs/vue3';
+import AppLayout from '@/layouts/AppLayout.vue';
+import { type BreadcrumbItem } from '@/types';
 
 interface User {
     id: number;
@@ -12,9 +14,42 @@ interface User {
 
 const props = defineProps<{
     users: User[];
+    success?: string;
+    error?: string;
 }>();
 
+const breadcrumbs: BreadcrumbItem[] = [
+    {
+        title: 'Users',
+        href: '/dashboard/users',
+    },
+];
+
 const searchQuery = ref('');
+const showDeleteModal = ref(false);
+const userToDelete = ref<number | null>(null);
+const userNameToDelete = ref('');
+const flashMessage = ref<string | null>(null);
+const flashType = ref<'success' | 'error' | null>(null);
+
+// Show flash messages from server
+if (props.success) {
+    flashMessage.value = props.success;
+    flashType.value = 'success';
+    setTimeout(() => {
+        flashMessage.value = null;
+        flashType.value = null;
+    }, 5000);
+}
+
+if (props.error) {
+    flashMessage.value = props.error;
+    flashType.value = 'error';
+    setTimeout(() => {
+        flashMessage.value = null;
+        flashType.value = null;
+    }, 5000);
+}
 
 const filteredUsers = computed(() => {
     return props.users.filter(user => {
@@ -28,10 +63,47 @@ const filteredUsers = computed(() => {
     });
 });
 
-const deleteUser = (id: number) => {
-    if (confirm('Are you sure you want to delete this user? This action cannot be undone.')) {
-        router.delete(route('dashboard.deleteUser', id));
+const confirmDelete = (id: number, name: string) => {
+    userToDelete.value = id;
+    userNameToDelete.value = name;
+    showDeleteModal.value = true;
+};
+
+const deleteUser = () => {
+    if (userToDelete.value) {
+        router.delete(`/dashboard/users/delete/${userToDelete.value}`, {
+            onSuccess: (page) => {
+                showDeleteModal.value = false;
+                userToDelete.value = null;
+                userNameToDelete.value = '';
+                
+                // Show success or error message
+                if (page.props.success) {
+                    flashMessage.value = page.props.success as string;
+                    flashType.value = 'success';
+                    setTimeout(() => {
+                        flashMessage.value = null;
+                        flashType.value = null;
+                    }, 5000);
+                }
+                
+                if (page.props.error) {
+                    flashMessage.value = page.props.error as string;
+                    flashType.value = 'error';
+                    setTimeout(() => {
+                        flashMessage.value = null;
+                        flashType.value = null;
+                    }, 5000);
+                }
+            },
+        });
     }
+};
+
+const cancelDelete = () => {
+    showDeleteModal.value = false;
+    userToDelete.value = null;
+    userNameToDelete.value = '';
 };
 
 const formatDate = (dateString: string) => {
@@ -51,12 +123,48 @@ const isVerified = (verifiedDate?: string) => {
 </script>
 
 <template>
+     <Head title="Users" />
+
+    <AppLayout :breadcrumbs="breadcrumbs">
     <div class="min-h-screen bg-gray-100 py-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <!-- Flash Message -->
+            <transition name="fade">
+                <div 
+                    v-if="flashMessage" 
+                    :class="[
+                        'mb-6 p-4 rounded-lg flex items-center justify-between',
+                        flashType === 'success' ? 'bg-green-100 text-green-800 border border-green-200' : 'bg-red-100 text-red-800 border border-red-200'
+                    ]"
+                >
+                    <div class="flex items-center">
+                        <i :class="[
+                            'fas mr-3 text-xl',
+                            flashType === 'success' ? 'fa-check-circle' : 'fa-exclamation-circle'
+                        ]"></i>
+                        <span class="font-medium">{{ flashMessage }}</span>
+                    </div>
+                    <button 
+                        @click="flashMessage = null" 
+                        class="ml-4 text-current hover:opacity-70"
+                    >
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            </transition>
+
             <!-- Header -->
-            <div class="mb-8">
-                <h1 class="text-3xl font-bold text-gray-900">Users</h1>
-                <p class="mt-2 text-gray-600">Manage all registered users</p>
+            <div class="mb-8 flex justify-between items-center">
+                <div>
+                    <h1 class="text-3xl font-bold text-gray-900">Users</h1>
+                    <p class="mt-2 text-gray-600">Manage all registered users</p>
+                </div>
+                <a 
+                    href="/dashboard/users/add"
+                    class="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors inline-flex items-center"
+                >
+                    <i class="fas fa-plus mr-2"></i>Add User
+                </a>
             </div>
 
             <!-- Search -->
@@ -200,10 +308,10 @@ const isVerified = (verifiedDate?: string) => {
                                 </td>
                                 <td class="px-4 py-4 whitespace-nowrap text-right text-sm font-medium">
                                     <button 
-                                        @click="deleteUser(user.id)"
-                                        class="text-red-600 hover:text-red-900"
+                                        @click="confirmDelete(user.id, user.name)"
+                                        class="text-red-600 hover:text-red-900 cursor-pointer"
                                         title="Delete user"
-                                    >
+                                    >Delete
                                         <i class="fas fa-trash"></i>
                                     </button>
                                 </td>
@@ -256,7 +364,7 @@ const isVerified = (verifiedDate?: string) => {
                         
                         <div class="pt-3 border-t border-gray-200">
                             <button 
-                                @click="deleteUser(user.id)"
+                                @click="confirmDelete(user.id, user.name)"
                                 class="w-full px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700"
                             >
                                 <i class="fas fa-trash mr-2"></i>Delete User
@@ -267,6 +375,46 @@ const isVerified = (verifiedDate?: string) => {
             </div>
         </div>
     </div>
+
+    <!-- Delete Confirmation Modal -->
+    <div 
+        v-if="showDeleteModal" 
+        class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50"
+        @click="cancelDelete"
+    >
+        <div 
+            class="bg-white rounded-lg shadow-xl max-w-md w-full mx-4 p-6"
+            @click.stop
+        >
+            <div class="flex items-center justify-center w-12 h-12 mx-auto bg-red-100 rounded-full mb-4">
+                <i class="fas fa-exclamation-triangle text-red-600 text-2xl"></i>
+            </div>
+            
+            <h3 class="text-lg font-semibold text-gray-900 text-center mb-2">
+                Delete User
+            </h3>
+            
+            <p class="text-gray-600 text-center mb-6">
+                Are you sure you want to delete <strong>{{ userNameToDelete }}</strong>? This action cannot be undone.
+            </p>
+            
+            <div class="flex gap-3">
+                <button
+                    @click="cancelDelete"
+                    class="flex-1 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+                >
+                    Cancel
+                </button>
+                <button
+                    @click="deleteUser"
+                    class="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
+                >
+                    <i class="fas fa-trash mr-2"></i>Delete
+                </button>
+            </div>
+        </div>
+    </div>
+    </AppLayout>
 </template>
 
 <style scoped>
