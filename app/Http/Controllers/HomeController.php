@@ -19,7 +19,7 @@ class HomeController extends Controller
 {
     public function index(){
         $homilies = Homily::orderBy('date', 'desc')->take(3)->get();
-        $events = Events::orderBy('event_date', 'asc')->take(2)->get();
+        $events = Events::orderBy('event_date', 'desc')->take(2)->get();
         $event1 = $events->first();
         $event2 = $events->skip(1)->first();
         $merch = Merch::orderBy('created_at', 'desc')->take(3)->get();

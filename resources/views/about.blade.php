@@ -1,18 +1,4 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>About Us - St Andrew Catholic Church, Orozo Abuja</title>
-    <meta name="description" content="Learn about the history, mission, and vision of St Andrew Catholic Church in Orozo, Abuja.">
-
-    <link rel="icon" type="image/jpeg" href="mainlogo.jpeg">
-    <link rel="stylesheet" href="{{asset('css/simple-styles.css')}}">
-    <link href="https://fonts.googleapis.com/css2?family=Crimson+Text:ital,wght@0,400;0,600;1,400&family=Lora:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
-</head>
-<body>
+@include('Layout.header')
     <!-- Navigation -->
     <nav class="navbar" id="navbar">
         <div class="nav-container">

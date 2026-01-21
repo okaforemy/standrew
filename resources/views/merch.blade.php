@@ -1,18 +1,4 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Merch Store - St Andrew Catholic Church, Orozo Abuja</title>
-    <meta name="description" content="Browse our collection of faith-inspired items and support our parish">
-
-    <link rel="icon" type="image/jpeg" href="{{ asset('mainlogo.jpeg') }}">
-    <link rel="stylesheet" href="{{ asset('css/simple-styles.css') }}">
-    <link href="https://fonts.googleapis.com/css2?family=Crimson+Text:ital,wght@0,400;0,600;1,400&family=Lora:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
-</head>
-<body>
+@include('Layout.header')
     <!-- Navigation -->
     <nav class="navbar" id="navbar">
         <div class="nav-container">

@@ -318,7 +318,7 @@ class DashboardController extends Controller
 
     // Event Methods
     public function events(){
-        $events = Events::orderBy('event_date', 'desc')->get();
+        $events = Events::orderBy('event_date', 'asc')->get();
         return inertia('Dashboard/events', compact('events'));
     }
 

@@ -5,6 +5,7 @@ use Inertia\Inertia;
 use Laravel\Fortify\Features;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\DashboardController;
+use Illuminate\Support\Facades\Artisan;
 
 // Route::get('/', function () {
 //     return Inertia::render('Welcome', [
@@ -88,5 +89,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     //     return view('auth.register');
     // });
 });
+
+ Route::get('/optimize', function () {
+        Artisan::call('optimize');
+        dd('success');
+    });
 
 require __DIR__.'/settings.php';

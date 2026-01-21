@@ -62,7 +62,7 @@
                 </div>
             </div>
             <div class="footer-bottom">
-                <p>&copy; 2024 St Andrew Catholic Church, Orozo Abuja. All rights reserved.</p>
+                <p>&copy; {{date('Y')}} St Andrew Catholic Church, Orozo Abuja. All rights reserved.</p>
             </div>
         </div>
     </footer>
